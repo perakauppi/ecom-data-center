@@ -1,8 +1,11 @@
 from datetime import date, timedelta
 import requests
 from sqlalchemy import text
+import os
 
 from db import get_engine
+
+print("DEBUG DB_HOST in workflow:", os.environ.get("DB_HOST"))
 
 BASE_URL = "https://api.frankfurter.app"
 

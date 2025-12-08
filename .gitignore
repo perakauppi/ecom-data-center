@@ -1,0 +1,3 @@
+# Prevent Streamlit secrets from ever being committed
+.streamlit/secrets.toml
+.streamlit/*

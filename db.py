@@ -14,33 +14,33 @@ def get_engine():
     Creates a SQLAlchemy engine.
 
     Priority:
-    1) Streamlit secrets (local app / deployed Streamlit app)
-    2) Environment variables (for GitHub Actions, CLI scripts)
+    1) Environment variables (for GitHub Actions, cloud, CLI scripts)
+    2) Streamlit secrets (for local app / Streamlit Cloud)
     """
-    # 1) Streamlit secrets
+
+    # 1) Environment variables – used in GitHub Actions
+    if os.environ.get("DB_HOST"):
+        user = os.environ["DB_USER"]
+        password = os.environ["DB_PASSWORD"]
+        host = os.environ["DB_HOST"]
+        port = os.environ.get("DB_PORT", "5432")
+        db_name = os.environ["DB_NAME"]
+
+        url = f"postgresql://{user}:{password}@{host}:{port}/{db_name}"
+        return create_engine(url)
+
+    # 2) Streamlit secrets – used when running the app locally
     if st is not None:
-        try:
-            cfg = st.secrets["db"]
-            user = cfg["user"]
-            password = cfg["password"]
-            host = cfg["host"]
-            port = cfg["port"]
-            db_name = cfg["database"]
-            url = f"postgresql://{user}:{password}@{host}:{port}/{db_name}"
-            return create_engine(url)
-        except Exception:
-            # fall back to env vars
-            pass
+        cfg = st.secrets["db"]
+        user = cfg["user"]
+        password = cfg["password"]
+        host = cfg["host"]
+        port = cfg["port"]
+        db_name = cfg["database"]
+        url = f"postgresql://{user}:{password}@{host}:{port}/{db_name}"
+        return create_engine(url)
 
-    # 2) Environment variables (for GitHub Actions etc.)
-    user = os.environ["DB_USER"]
-    password = os.environ["DB_PASSWORD"]
-    host = os.environ["DB_HOST"]
-    port = os.environ.get("DB_PORT", "5432")
-    db_name = os.environ["DB_NAME"]
-
-    url = f"postgresql://{user}:{password}@{host}:{port}/{db_name}"
-    return create_engine(url)
+    raise RuntimeError("No database configuration found (env vars or Streamlit secrets).")
 
 
 def get_latest_fx_snapshot():

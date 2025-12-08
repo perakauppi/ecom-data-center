@@ -1,54 +1,80 @@
-
 import streamlit as st
-from db import get_order_count
+from db import get_latest_fx_snapshot, get_fx_timeseries, get_ecb_policy_history
 
 
-# Basic page settings
 st.set_page_config(
-    page_title="E-commerce Data Science Center",
-    page_icon="📊",
+    page_title="EUR & ECB Intelligence Dashboard",
+    page_icon="💶",
     layout="wide",
 )
 
-# Sidebar navigation
 st.sidebar.title("Navigation")
 page = st.sidebar.radio(
     "Go to",
-    ["Home", "Dashboard (coming soon)", "Virtual AI Analyst (coming soon)"]
+    ["Home", "FX & ECB Dashboard", "AI FX Analyst (coming soon)"]
 )
+
 
 # Home page
 if page == "Home":
-    st.title("📊 E-commerce Data Science Center")
-    st.subheader("Imaginary Online Store – Data & Analytics Portal")
+    st.title("💶 EUR & ECB Intelligence Dashboard")
+    st.subheader("Monitoring EUR FX rates and ECB monetary policy")
 
     st.markdown(
         """
-        Welcome to the **Data Science Center** of our imaginary e-commerce company.
+        This project tracks **EUR foreign exchange rates** and **ECB policy rates**.
 
-        This app will include:
-        - A **cloud PostgreSQL (Supabase)** database with sales data  
-        - An interactive **performance dashboard** with key KPIs  
-        - A **Virtual AI Analyst** chatbot to answer data questions  
+        It will include:
+        - A cloud **PostgreSQL (Supabase)** database with historical FX and ECB data  
+        - An interactive **dashboard** for EUR vs major currencies & policy rates  
+        - A simple **AI FX Analyst** that can summarise recent movements  
 
-        Use the menu on the left to navigate between sections.
+        Use the menu on the left to navigate.
         """
     )
-
-elif page == "Dashboard (coming soon)":
-    st.title("📈 Performance Dashboard")
-
-    st.write("This dashboard is connected to your live Supabase PostgreSQL database.")
+elif page == "FX & ECB Dashboard":
+    st.title("📈 EUR FX & ECB Overview")
 
     try:
-        df_orders = get_order_count()
-        n_orders = int(df_orders["n_orders"][0])
-        st.metric("Total orders in database", n_orders)
+        fx_latest = get_latest_fx_snapshot()
+        ecb_hist = get_ecb_policy_history()
+
+        # Top KPIs
+        st.subheader("Latest EUR FX snapshot")
+        col1, col2, col3 = st.columns(3)
+
+        # Example: pull a few key pairs if they exist
+        def get_rate(pairs, cc):
+            row = pairs[fx_latest["quote_currency"] == cc]
+            if len(row) == 0:
+                return None
+            return float(row["rate"].iloc[0])
+
+        eur_usd = get_rate(fx_latest, "USD")
+        eur_gbp = get_rate(fx_latest, "GBP")
+        eur_jpy = get_rate(fx_latest, "JPY")
+
+        if eur_usd:
+            col1.metric("EUR/USD", f"{eur_usd:.4f}")
+        if eur_gbp:
+            col2.metric("EUR/GBP", f"{eur_gbp:.4f}")
+        if eur_jpy:
+            col3.metric("EUR/JPY", f"{eur_jpy:.2f}")
+
+        # Time series chart for a selected pair
+        st.subheader("EUR vs selected currency over time")
+        quote = st.selectbox("Select quote currency", ["USD", "GBP", "CHF", "JPY"])
+        ts = get_fx_timeseries(quote)
+        if not ts.empty:
+            st.line_chart(ts, x="rate_date", y="rate")
+
+        # ECB policy rates chart (if any data)
+        if not ecb_hist.empty:
+            st.subheader("ECB policy rates over time")
+            st.line_chart(
+                ecb_hist.set_index("rate_date")[["main_refi_rate", "deposit_facility_rate", "marginal_lending_rate"]]
+            )
+
     except Exception as e:
-        st.error("Could not connect to the database. Check secrets.toml or connection settings.")
+        st.error("Could not load FX / ECB data yet. Have you populated the tables?")
         st.exception(e)
-
-
-elif page == "Virtual AI Analyst (coming soon)":
-    st.title("🤖 Virtual AI Analyst (coming soon)")
-    st.info("This page will host the AI chatbot that can answer questions about performance.")
